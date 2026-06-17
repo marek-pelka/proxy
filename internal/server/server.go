@@ -175,6 +175,9 @@ func (s *Server) Start() error {
 	proxy.DirectServe = s.cfg.Storage.DirectServe
 	proxy.DirectServeTTL = s.cfg.ParseDirectServeTTL()
 	proxy.DirectServeBaseURL = s.cfg.Storage.DirectServeBaseURL
+	// Apply configured upstream auth to metadata/file requests too (artifact
+	// downloads are already authenticated via the Fetcher's auth func).
+	proxy.AuthFunc = s.authForURL
 
 	// Create router with Chi
 	r := chi.NewRouter()

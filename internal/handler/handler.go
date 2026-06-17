@@ -96,6 +96,11 @@ type Proxy struct {
 	// storage at an internal one.
 	DirectServeBaseURL string
 	HTTPClient         *http.Client
+	// AuthFunc returns the auth header (name, value) for an outbound upstream
+	// request URL, or ("", "") when no rule matches. It is applied to metadata
+	// and file requests issued via HTTPClient; artifact downloads are
+	// authenticated separately by the Fetcher's own auth func.
+	AuthFunc func(rawURL string) (name, value string)
 }
 
 // NewProxy creates a new Proxy with the given dependencies.
@@ -112,6 +117,17 @@ func NewProxy(db *database.DB, store storage.Storage, fetcher fetch.FetcherInter
 		HTTPClient: &http.Client{
 			Timeout: defaultHTTPTimeout,
 		},
+	}
+}
+
+// applyUpstreamAuth attaches configured upstream credentials to an outbound
+// request when an AuthFunc is set and a rule matches the request URL.
+func (p *Proxy) applyUpstreamAuth(req *http.Request) {
+	if p.AuthFunc == nil {
+		return
+	}
+	if name, value := p.AuthFunc(req.URL.String()); name != "" {
+		req.Header.Set(name, value)
 	}
 }
 
@@ -392,6 +408,8 @@ func (p *Proxy) ProxyUpstream(w http.ResponseWriter, r *http.Request, upstreamUR
 		}
 	}
 
+	p.applyUpstreamAuth(req)
+
 	resp, err := p.HTTPClient.Do(req)
 	if err != nil {
 		p.Logger.Error("upstream request failed", "error", err)
@@ -417,6 +435,8 @@ func (p *Proxy) ProxyFile(w http.ResponseWriter, r *http.Request, upstreamURL st
 		http.Error(w, "failed to create request", http.StatusInternalServerError)
 		return
 	}
+
+	p.applyUpstreamAuth(req)
 
 	resp, err := p.HTTPClient.Do(req)
 	if err != nil {
@@ -550,6 +570,8 @@ func (p *Proxy) fetchUpstreamMetadata(ctx context.Context, upstreamURL string, e
 	if entry != nil && entry.ETag.Valid {
 		req.Header.Set("If-None-Match", entry.ETag.String)
 	}
+
+	p.applyUpstreamAuth(req)
 
 	resp, err := p.HTTPClient.Do(req)
 	if err != nil {
@@ -741,6 +763,8 @@ func (p *Proxy) proxyMetadataStream(w http.ResponseWriter, r *http.Request, upst
 			req.Header.Set(header, v)
 		}
 	}
+
+	p.applyUpstreamAuth(req)
 
 	resp, err := p.HTTPClient.Do(req)
 	if err != nil {
