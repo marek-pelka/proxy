@@ -424,6 +424,9 @@ func (c *Config) LoadFromEnv() {
 	if v := os.Getenv("PROXY_LOG_FORMAT"); v != "" {
 		c.Log.Format = v
 	}
+	if v := os.Getenv("PROXY_UPSTREAM_NPM"); v != "" {
+		c.Upstream.NPM = v
+	}
 	if v := os.Getenv("PROXY_UPSTREAM_MAVEN"); v != "" {
 		c.Upstream.Maven = v
 	}

@@ -26,11 +26,15 @@ type NPMHandler struct {
 	proxyURL    string // URL where this proxy is hosted
 }
 
-// NewNPMHandler creates a new npm protocol handler.
-func NewNPMHandler(proxy *Proxy, proxyURL string) *NPMHandler {
+// NewNPMHandler creates a new npm protocol handler. upstreamURL is the upstream
+// npm registry; when empty it defaults to the public npm registry.
+func NewNPMHandler(proxy *Proxy, proxyURL, upstreamURL string) *NPMHandler {
+	if strings.TrimSpace(upstreamURL) == "" {
+		upstreamURL = npmUpstream
+	}
 	return &NPMHandler{
 		proxy:       proxy,
-		upstreamURL: npmUpstream,
+		upstreamURL: strings.TrimSuffix(upstreamURL, "/"),
 		proxyURL:    strings.TrimSuffix(proxyURL, "/"),
 	}
 }
@@ -263,7 +267,12 @@ func (h *NPMHandler) handleDownload(w http.ResponseWriter, r *http.Request) {
 	h.proxy.Logger.Info("npm download request",
 		"package", packageName, "version", version, "filename", filename)
 
-	result, err := h.proxy.GetOrFetchArtifact(r.Context(), "npm", packageName, version, filename)
+	// Resolve the tarball against the configured upstream directly. npm tarball
+	// URLs are deterministic ({upstream}/{name}/-/{filename}), so this honors
+	// the configured upstream and its auth, instead of the registries resolver's
+	// built-in default registry.
+	downloadURL := fmt.Sprintf("%s/%s/-/%s", h.upstreamURL, packageName, filename)
+	result, err := h.proxy.GetOrFetchArtifactFromURL(r.Context(), "npm", packageName, version, filename, downloadURL)
 	if err != nil {
 		h.proxy.Logger.Error("failed to get artifact", "error", err)
 		JSONError(w, http.StatusBadGateway, "failed to fetch package")

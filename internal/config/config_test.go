@@ -271,6 +271,7 @@ func TestLoadFromEnv(t *testing.T) {
 	t.Setenv("PROXY_UI_URL", "https://ui.env.example.com/ui")
 	t.Setenv("PROXY_STORAGE_PATH", "/env/cache")
 	t.Setenv("PROXY_LOG_LEVEL", testLevelDebug)
+	t.Setenv("PROXY_UPSTREAM_NPM", "https://npm.example.com/registry")
 	t.Setenv("PROXY_UPSTREAM_MAVEN", "https://maven.example.com/repository/maven-public")
 	t.Setenv("PROXY_UPSTREAM_GRADLE_PLUGIN_PORTAL", "https://plugins.example.com/m2")
 	t.Setenv("PROXY_GRADLE_BUILD_CACHE_READ_ONLY", "true")
@@ -295,6 +296,9 @@ func TestLoadFromEnv(t *testing.T) {
 	}
 	if cfg.Log.Level != testLevelDebug {
 		t.Errorf("Log.Level = %q, want %q", cfg.Log.Level, testLevelDebug)
+	}
+	if cfg.Upstream.NPM != "https://npm.example.com/registry" {
+		t.Errorf("Upstream.NPM = %q, want %q", cfg.Upstream.NPM, "https://npm.example.com/registry")
 	}
 	if cfg.Upstream.Maven != "https://maven.example.com/repository/maven-public" {
 		t.Errorf("Upstream.Maven = %q, want %q", cfg.Upstream.Maven, "https://maven.example.com/repository/maven-public")
